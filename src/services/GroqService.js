@@ -1,11 +1,15 @@
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import Groq from "groq-sdk";
 import { API_KEY } from "../config";
 
-const genAI = new GoogleGenerativeAI(API_KEY);
+const groq = new Groq({
+    apiKey: API_KEY,
+    dangerouslyAllowBrowser: true // Requerido para o ambiente Expo/React Native
+});
 
 export async function analyzeFood(foodName) {
     try {
-        const model = genAI.getGenerativeModel({ model: "gemini-pro" });
+        // Usando Llama-3.3 70b Versátil
+        const model = "llama-3.3-70b-versatile";
 
         const prompt = `
       Você é um nutricionista experiente. O usuário vai informar um alimento.
@@ -24,18 +28,29 @@ export async function analyzeFood(foodName) {
       Alimento: "${foodName}"
       
       Não use markdown, não use aspas triplas, retorne apenas o JSON puro.
+      Se for uma refeição completa, some os valores e dê um nome geral.
     `;
 
-        const result = await model.generateContent(prompt);
-        const response = await result.response;
-        const text = response.text();
+        const chatCompletion = await groq.chat.completions.create({
+            messages: [
+                {
+                    role: "user",
+                    content: prompt,
+                },
+            ],
+            model: model,
+            temperature: 0.1,
+        });
 
-        // Clean up potential markdown code blocks if Gemini sends them
+        const text = chatCompletion.choices[0]?.message?.content || "";
+
+        // Limpar possíveis blocos de código Markdown
         const cleanText = text.replace(/```json/g, "").replace(/```/g, "").trim();
 
         return JSON.parse(cleanText);
+
     } catch (error) {
-        console.error("Error asking Gemini:", error);
+        console.error("Erro ao consultar o Groq:", error);
         throw error;
     }
 }
